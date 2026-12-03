@@ -14,8 +14,8 @@ python -u -m main \
       algo.backbone=dit \
       eval.checkpoint_path=$CKPT_PATH \
       loader.batch_size=2 \
-      loader.eval_batch_size=256 \
-      sampling.num_sample_batches=8 \
+      loader.eval_batch_size=16 \
+      sampling.num_sample_batches=128 \
       sampling.steps=$STEPS \
       algo.double_temb=False \
       eval.disable_ema=False \
