@@ -1,4 +1,7 @@
-CKPT_PATH="YOUR_CHECKPOINT_PATH"
+set -euo pipefail
+set -a; . ./.env; set +a
+
+CKPT_PATH="$FLM_OUTPUT_ROOT/pretrained/checkpoints/owt_flm.ckpt"
 STEPS=1024
 
 python -u -m main \
@@ -8,6 +11,7 @@ python -u -m main \
       model.length=1024 \
       data=openwebtext-split \
       algo=flm \
+      algo.backbone=dit \
       eval.checkpoint_path=$CKPT_PATH \
       loader.batch_size=2 \
       loader.eval_batch_size=16 \
