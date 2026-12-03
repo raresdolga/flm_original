@@ -16,6 +16,7 @@ from torch.nn.attention import SDPBackend, sdpa_kernel
 env_val = os.getenv('DIT_USE_COMPILE', '0').lower()
 USE_COMPILE = env_val in ['1', 'true', 'yes', 'on']
 print(f"DIT: USE_COMPILE={USE_COMPILE}")
+USE_FLASH = torch.cuda.get_device_capability()[0] >= 8  # FlashAttention needs Ampere+
 
 if USE_COMPILE:
     torch_compile_deco = torch.compile(model=None, mode=None, dynamic=False, options={"max_autotune": True, "triton.cudagraphs": False})
@@ -476,10 +477,10 @@ class DDiTBlock(nn.Module):
         with torch.cuda.amp.autocast(enabled=False):
             cos, sin = rotary_cos_sin
             qkv = apply_rotary_pos_emb(
-                qkv, cos.to(qkv.dtype), sin.to(qkv.dtype), use_flash= not use_jvp_attn
+                qkv, cos.to(qkv.dtype), sin.to(qkv.dtype), use_flash= USE_FLASH and not use_jvp_attn
             )
         
-        if use_jvp_attn: #custom attention for JVP support
+        if use_jvp_attn or not USE_FLASH: #custom attention for JVP support
             q, k, v = qkv.unbind(dim=2) 
             q = q.transpose(1, 2)  
             k = k.transpose(1, 2)
