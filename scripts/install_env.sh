@@ -30,6 +30,7 @@ trap 'rm -f /tmp/flm_overrides_$$.txt' EXIT
 uv venv --clear .venv --python 3.11
 source .venv/bin/activate
 uv pip install -r requirements.txt --override /tmp/flm_overrides_$$.txt
+uv pip install "setuptools>=70"  # triton 3.2 imports it at runtime
 uv pip install "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1+cu12torch2.6cxx11abiFALSE-cp311-cp311-linux_x86_64.whl"
 
 echo "== verify"
