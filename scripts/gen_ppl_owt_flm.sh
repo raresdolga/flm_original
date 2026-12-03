@@ -20,3 +20,4 @@ python -u -m main \
       algo.double_temb=False \
       eval.disable_ema=False \
       +wandb.offline=true \
+      "$@"
