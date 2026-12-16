@@ -53,6 +53,9 @@ mounts="[{name: data, mountPath: $MOUNT}, {name: dshm, mountPath: /dev/shm}]"
 # owns on the NFS volume; the image's default user (root) is squashed by NFS.
 RUN_UID="${RUN_UID:-100953}" RUN_GID="${RUN_GID:-100}" NFS_GROUP="${NFS_GROUP:-10929}"
 security="{runAsUser: $RUN_UID, runAsGroup: $RUN_GID, supplementalGroups: [$NFS_GROUP]}"
+PULL_SECRET="${PULL_SECRET-ghcr-pull}"
+pull="[]"
+[ -n "$PULL_SECRET" ] && pull="[{name: $PULL_SECRET}]"
 
 # The pod-patch field depends on the Trainer version: runtimePatches (v2.2+) or
 # podTemplateOverrides (v2.1). Ask the cluster which one it serves.
@@ -69,6 +72,7 @@ if kubectl explain trainjob.spec.runtimePatches >/dev/null 2>&1; then
                     template:
                       spec:
                         securityContext: $security
+                        imagePullSecrets: $pull
                         volumes: $volumes
                         containers: [{name: node, volumeMounts: $mounts}]"
 else
@@ -76,6 +80,7 @@ else
     - targetJobs: [{name: node}]
       spec:
         securityContext: $security
+        imagePullSecrets: $pull
         volumes: $volumes
         containers: [{name: node, volumeMounts: $mounts}]"
 fi
