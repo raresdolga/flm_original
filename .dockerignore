@@ -1,0 +1,4 @@
+# containers/Dockerfile only needs the requirement files: keep .venv, data, outputs out of the build context.
+*
+!requirements.txt
+!containers/overrides.txt

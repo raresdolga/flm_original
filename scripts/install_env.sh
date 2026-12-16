@@ -16,20 +16,11 @@ echo "== host $(hostname)"; nvidia-smi --query-gpu=name,driver_version --format=
 
 # geo_finetune pins: torch 2.6 / triton 3.2 / flash-attn 2.7.4.post1, plus caps that keep
 # every wheel on manylinux2014 (glibc 2.17), which is what the cluster nodes run.
-cat > /tmp/flm_overrides_$$.txt <<'EOF'
-torch==2.6.0
-triton==3.2.0
-numpy==2.2.6
-pandas<=2.3.2
-pillow<=12.2.0
-pyarrow<=20.0.0
-wandb==0.23.0
-EOF
-trap 'rm -f /tmp/flm_overrides_$$.txt' EXIT
+# The Kubeflow image (containers/Dockerfile) installs from the same overrides file.
 
 uv venv --clear .venv --python 3.11
 source .venv/bin/activate
-uv pip install -r requirements.txt --override /tmp/flm_overrides_$$.txt
+uv pip install -r requirements.txt --override containers/overrides.txt
 uv pip install "setuptools>=70"  # triton 3.2 imports it at runtime
 uv pip install "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1+cu12torch2.6cxx11abiFALSE-cp311-cp311-linux_x86_64.whl"
 
