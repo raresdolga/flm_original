@@ -30,12 +30,16 @@ ENV UV_LINK_MODE=copy \
 WORKDIR /opt/src
 COPY requirements.txt ./
 COPY containers/overrides.txt ./
-RUN /opt/uv/uv python install 3.11.13 \
+# torchvision (pulled in by timm) must match torch: overrides.txt pins both.
+# The uv cache is a BuildKit cache mount: it stays on the build machine (not in the image), so a
+# rebuild does not download the ~3 GB of torch/CUDA wheels again.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    /opt/uv/uv python install 3.11.13 \
  && /opt/uv/uv venv /opt/venv --python 3.11.13 \
- && VIRTUAL_ENV=/opt/venv /opt/uv/uv pip install --no-cache -r requirements.txt --override overrides.txt \
- && VIRTUAL_ENV=/opt/venv /opt/uv/uv pip install --no-cache "setuptools>=70" \
+ && VIRTUAL_ENV=/opt/venv /opt/uv/uv pip install -r requirements.txt --override overrides.txt \
+ && VIRTUAL_ENV=/opt/venv /opt/uv/uv pip install "setuptools>=70" \
     "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1+cu12torch2.6cxx11abiFALSE-cp311-cp311-linux_x86_64.whl" \
- && /opt/venv/bin/python -c "import torch, lightning, flash_attn, hydra, entmax, datasets, wandb; print(torch.__version__, flash_attn.__version__)"
+ && /opt/venv/bin/python -c "import torch, torchvision, timm, lightning, flash_attn, hydra, entmax, datasets, wandb, transformers; print(torch.__version__, torchvision.__version__, flash_attn.__version__)"
 
 # Pods may run as an arbitrary non-root uid: keep the caches it writes to writable.
 ENV VIRTUAL_ENV=/opt/venv \
