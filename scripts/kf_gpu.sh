@@ -43,8 +43,11 @@ NAME="$(echo "${NAME:-$default_name}" | tr 'A-Z_.' 'a-z--' | tr -cd 'a-z0-9-' | 
 
 # The container runs: cd <repo> && source .env && bash <job_script> <overrides...>. Each part
 # becomes a JSON string (JSON is valid YAML), so overrides with quotes or brackets pass unchanged.
+# Output is also appended to <repo>/logs/<NAME>.log on the PVC, so it outlives the TrainJob.
 command_json=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' \
-  bash -c 'cd "$0" && set -a && . ./.env && set +a && exec bash "$@"' "$REPO" "$@")
+  bash -c 'cd "$0" && set -a && . ./.env && set +a && mkdir -p logs && set -o pipefail &&
+    echo "== $(date) $JOB_NAME on $(hostname): $*" | tee -a "logs/$JOB_NAME.log" &&
+    bash "$@" 2>&1 | tee -a "logs/$JOB_NAME.log"' "$REPO" "$@")
 
 volumes="[{name: data, persistentVolumeClaim: {claimName: $PVC}},
           {name: dshm, emptyDir: {medium: Memory, sizeLimit: $SHM}}]"
@@ -106,6 +109,7 @@ spec:
     env:
       - {name: PYTHONPATH, value: $REPO}
       - {name: PYTHONUNBUFFERED, value: "1"}
+      - {name: JOB_NAME, value: $NAME}
       - {name: HOME, value: /tmp}
 $patch
 EOF
