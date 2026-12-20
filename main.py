@@ -40,11 +40,31 @@ def _load_from_checkpoint(diffusion_model, config, tokenizer):
         return diffusion_model(
             config, tokenizer=tokenizer).to('cuda')
 
+    path = config.eval.checkpoint_path
+    if path.count('/') == 1 and not utils.fsspec_exists(path):
+        return _load_from_hub(diffusion_model, config, tokenizer, path)
+
     return diffusion_model.load_from_checkpoint(
-        config.eval.checkpoint_path,
+        path,
         tokenizer=tokenizer,
         config=config,
         weights_only=False)
+
+
+def _load_from_hub(diffusion_model, config, tokenizer, repo_id):
+    """Released DIT on the HF Hub (e.g. david3684/FLM-B-LM1B): load its model.safetensors into
+    the backbone. EMA is off: a fresh EMA holds the random init and would overwrite the release."""
+    import huggingface_hub
+    from safetensors.torch import load_file
+
+    model = diffusion_model(config, tokenizer=tokenizer)
+    state = load_file(huggingface_hub.hf_hub_download(repo_id, 'model.safetensors'))
+    missing, unexpected = model.backbone.load_state_dict(state, strict=False)
+    missing = [k for k in missing if 'learnable_loss_weighting' not in k]
+    if missing or unexpected:
+        raise RuntimeError(f'{repo_id}: missing={missing}, unexpected={unexpected}')
+    model.ema = None
+    return model.to('cuda')
 
 
 @L.pytorch.utilities.rank_zero_only
