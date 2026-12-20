@@ -22,6 +22,6 @@ done
 
 echo "== summary: $CKPT_PATH (1024 samples per step count)"
 for s in $STEP_LIST; do
-  python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(f"steps={sys.argv[2]:>5}  gen_ppl={d[\"generative_ppl\"]:9.2f}  entropy={d[\"entropy\"]:.2f}")' \
+  python -c 'import json,sys; d=json.load(open(sys.argv[1])); print("steps=%5s  gen_ppl=%9.2f  entropy=%.2f" % (sys.argv[2], d["generative_ppl"], d["entropy"]))' \
     "$OUT/${TAG}_T${s}/samples.json" "$s"
 done
