@@ -1,0 +1,59 @@
+# TrainJob template used by scripts/kf_gpu.sh, which fills in the placeholders written as
+# dollar-brace names below (NAME, REPO, GPUS, CPUS, MEM, ARGS). Everything else is a fixed
+# cluster setting: edit it here.
+apiVersion: trainer.kubeflow.org/v1alpha1
+kind: TrainJob
+metadata:
+  name: ${NAME}
+spec:
+  runtimeRef:
+    name: torch-distributed
+  trainer:
+    # Built by containers/Dockerfile; rebuild and change the tag when requirements change.
+    image: ghcr.io/raresdolga/flm-original:57e84045af72
+    # kf_gpu.sh --in-pod: cd to the repo, load .env, run the job script, log to logs/NAME.log
+    command: [bash, "${REPO}/scripts/kf_gpu.sh", --in-pod]
+    args: ${ARGS}
+    numNodes: 1
+    resourcesPerNode:
+      requests: {nvidia.com/gpu: ${GPUS}, cpu: "${CPUS}", memory: ${MEM}}
+      limits: {nvidia.com/gpu: ${GPUS}, cpu: "${CPUS}", memory: ${MEM}}
+    env:
+      - {name: REPO, value: "${REPO}"}
+      - {name: PYTHONPATH, value: "${REPO}"}
+      - {name: JOB_NAME, value: "${NAME}"}
+      - {name: PYTHONUNBUFFERED, value: "1"}
+      - {name: HOME, value: /tmp}
+  runtimePatches:
+    - manager: flm-original.local/kf-gpu
+      trainingRuntimeSpec:
+        template:
+          spec:
+            replicatedJobs:
+              - name: node
+                template:
+                  spec:
+                    template:
+                      spec:
+                        # Run as the notebook user (`id` in the notebook terminal): root is
+                        # squashed on the NFS volumes, so jobs could not write there otherwise.
+                        securityContext:
+                          runAsUser: 100953
+                          runAsGroup: 100
+                          supplementalGroups: [10929]
+                        # The image on ghcr.io is private.
+                        imagePullSecrets:
+                          - name: ghcr-pull
+                        volumes:
+                          - name: rdss        # permanent
+                            persistentVolumeClaim: {claimName: rdss-volume}
+                          - name: scratch     # fast, may be purged
+                            persistentVolumeClaim: {claimName: scratch-volume}
+                          - name: dshm        # dataloader shared memory, in RAM
+                            emptyDir: {medium: Memory, sizeLimit: 32Gi}
+                        containers:
+                          - name: node
+                            volumeMounts:
+                              - {name: rdss, mountPath: /home/jovyan/rdss-volume}
+                              - {name: scratch, mountPath: /home/jovyan/scratch-volume}
+                              - {name: dshm, mountPath: /dev/shm}
